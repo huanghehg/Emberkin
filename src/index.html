@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#182322">
+<title>薪火纪 · Emberkin</title>
+<style>/*STYLE*/</style>
+</head>
+<body class="panel">
+<header>
+ <button id="brand" data-a="home" title="部落概况"><i data-p="flame"></i><strong>薪火纪</strong></button>
+ <div id="stats"></div>
+ <div id="tools"></div>
+</header>
+<main>
+ <canvas id="map" aria-label="河谷地图，点选族人或建筑，拖动平移，滚轮缩放"></canvas>
+ <button data-a="event" id="pin" hidden>!</button>
+ <div class="box" id="clock">
+  <div id="calendar"></div>
+  <div class="meter season"><b></b></div>
+  <div id="speeds"></div>
+ </div>
+ <button id="outlook" class="box" data-a="outlook">一年试演</button>
+ <div class="box" id="zoom"></div>
+ <button id="showPanel" class="box" data-a="home"></button>
+ <div id="ticker" hidden></div>
+ <nav class="box" id="dock"></nav>
+ <aside id="side" class="box"></aside>
+</main>
+<div id="tip" hidden></div>
+<div id="toast" hidden role="status"></div>
+<div id="cover" hidden><section class="box" id="modal" role="dialog" aria-modal="true"></section></div>
+<input type="file" accept=".json" id="file" hidden>
+<script>/*COMMUNITY*/</script>
+<script>/*SIM*/</script>
+<script>/*OUTLOOK*/</script>
+<script>/*ART*/</script>
+<script type="application/json" id="valley">/*VALLEY*/</script>
+<script>/*UI*/</script>
+</body></html>
