@@ -1,7 +1,12 @@
 const S=require('../src/sim.js'),assert=require('node:assert/strict');
 function audit(){
  let all=new Set(),w=S.w;
+ let net=0;
  for(let t of w.tribes){
+  const founders=[20,18,24,16][t.id]||0;
+  net+=t.arrivals-t.departures;
+  assert.equal(t.ids.length,founders+t.births-t.deaths+t.arrivals-t.departures);
+
   for(let k of Object.keys(S.resources))assert.ok(Number.isFinite(t[k])&&t[k]>=0,[S.date(),t.name,k,t[k]].join());
   for(let f of Object.values(t.houses))assert.ok(f.food>=-1e-8&&Number.isFinite(f.food));
   if(t.leader)assert.ok(t.ids.includes(t.leader));
@@ -9,6 +14,9 @@ function audit(){
    assert.ok(!all.has(p.id));all.add(p.id);
    assert.equal(p.tribe,t.id);assert.ok(t.houses[p.h]);assert.ok(!p.death);
    for(let k of ['health','energy','mood','trust','full'])assert.ok(p[k]>=0&&p[k]<=100,[k,p.id,p[k]].join());
+   if(S.age(p)<14)assert.ok(['infant','play','learn','rest'].includes(p.job));
+   if(p.carrying)assert.equal(S.get(p.carrying).carriedBy,p.id);
+   if(p.carriedBy)assert.ok(!p.caredBy&&S.get(p.carriedBy).carrying===p.id);
    if(p.spouse){
     const spouse=S.get(p.spouse);
     assert.equal(spouse.spouse,p.id);
@@ -22,6 +30,7 @@ function audit(){
    assert.ok(p.mem.length&&p.mem.length<=14)
   }
  }
+ assert.equal(net,0);
  assert.equal(all.size,Object.values(w.people).filter(p=>!p.death).length);
 }
 function run(n){for(let i=0;i<n;i++)S.tick()}

@@ -2,7 +2,7 @@
 const Sim=(()=>{
 const seasons=['春','夏','秋','冬'], weather=['晴朗','多云','降雨','干旱','降雪','寒潮'],
 resources={food:'食物',wood:'木材',stone:'石料',herb:'草药'},
-jobs={gather:'采集',hunt:'狩猎',fish:'捕鱼',wood:'伐木',stone:'采石',herb:'采药',farm:'耕作',build:'营建',care:'照料',teach:'传授',rest:'休息',play:'玩耍',learn:'学艺'},
+jobs={gather:'采集',hunt:'狩猎',fish:'捕鱼',wood:'伐木',stone:'采石',herb:'采药',farm:'耕作',build:'营建',care:'照料',teach:'传授',rest:'休息',infant:'婴儿',play:'玩耍',learn:'学艺'},
 skills={wild:'采猎',craft:'匠作',heal:'医护',grow:'农耕'},
 jobSkill={gather:'wild',hunt:'wild',fish:'wild',wood:'craft',stone:'craft',herb:'heal',farm:'grow',build:'craft',care:'heal'},
 policies={
@@ -34,11 +34,14 @@ const colors=['#de7649','#6daeb3','#d7af4b','#93b873','#af8aba','#bc5850','#5589
 let w;
 const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(n,b)),rnd=()=>((w.seed=(Math.imul(w.seed,1664525)+1013904223)>>>0)/4294967296),int=n=>Math.floor(rnd()*n),pick=a=>a[int(a.length)];
 const year=(d=w.day)=>Math.floor(d/360)+1, season=(d=w.day)=>Math.floor(d%360/90), date=(d=w.day)=>year(d)+'年'+seasons[season(d)]+' '+(d%90+1)+'日';
-const age=p=>Math.floor(((p.death??w.day)-p.born)/360), demand=p=>age(p)<3?.35:age(p)<12?.62:age(p)<16?.85:1;
+const age=p=>Math.floor(((p.death??w.day)-p.born)/360);
 const home=()=>w.tribes[0], get=id=>w.people[id], folk=t=>t.ids.map(get),mean=(people,key)=>people.reduce((s,p)=>s+p[key],0)/(people.length||1);
 const beds=t=>t.shelter+t.b.hut*8, stage=t=>t.b.hall&&t.b.field&&t.ids.length>=40?'河谷联盟':t.b.field?'农耕聚落':t.b.store||t.b.well?'定居村落':'采猎部落';
+const tasks=(typeof createTasks==='function'?createTasks:require('./tasks.js'))({world:()=>w,home,get,folk,age,summary,skills});
+const families=(typeof createFamilies==='function'?createFamilies:require('./families.js'))({world:()=>w,get,age,folk,beds,summary,clamp});
+const demand=families.need;
 const society=(typeof createCommunity==='function'?createCommunity:require('./community.js'))({
- world:()=>w,home,get,folk,age,demand,beds,summary,clamp,memo,log,season,year,knows,builds,canBuild
+ world:()=>w,home,get,folk,age,demand,beds,summary,clamp,memo,log,season,year,knows,builds,canBuild,onPair:tasks.check
 });
 function log(msg,kind='event',who=0){w.logs.unshift({day:w.day,msg,kind,who});if(w.logs.length>500)w.logs.pop()}
 function memo(p,msg){p.mem.unshift([w.day,msg]);if(p.mem.length>14)p.mem.pop()}
@@ -54,30 +57,57 @@ function person(t,h,sex,years,name,parents=[]){
  if(years>0)for(let k in p.skill)p.skill[k]=k==='grow'?0:8+int(30);
  if(parents.length){
   for(let k of ['drive','care','bold','will'])p[k]=clamp((get(parents[0])[k]+get(parents[1])[k])/2+(rnd()-.5)*.65);
-  p.skin=get(pick(parents)).skin;p.job='play';p.why='依偎在家人身旁';p.health=84
+  p.skin=get(pick(parents)).skin;p.job='infant';p.why='依偎在家人身旁';p.health=84
  }
  w.people[id]=p;t.ids.push(id);return p
+}
+// For a new valley, fill the six essential skills from the actual founders.
+// Other households choose by aptitude, temperament and a little chance.
+function openingTrades(t){
+ const people=folk(t),jobs=['hunt','gather','fish','wood','stone','herb'];
+ const unassigned=new Set(people);
+ function assign(p,k){
+  p.job=k;p.skill[jobSkill[k]]+=18;unassigned.delete(p)
+ }
+ const choices=people.flatMap(p=>jobs.map(k=>{
+  const pref={hunt:p.bold,gather:1-p.bold,fish:1-Math.abs(p.bold-.5),wood:p.drive,stone:p.will,herb:p.care};
+  return {p,k,value:p.skill[jobSkill[k]]+pref[k]*15+rnd()*20}
+ })).sort((a,b)=>b.value-a.value);
+ for(let k of jobs){
+  let best=choices.find(o=>o.k===k&&unassigned.has(o.p));
+  assign(best.p,k)
+ }
+ for(let {p,k} of choices)if(unassigned.has(p))assign(p,k)
 }
 function tribe(id,n){
  let t={id,name:tribeNames[id],ids:[],houses:{},food:n*48,wood:64,stone:32,herb:14,shelter:n*2+2,
  b:Object.fromEntries(Object.keys(builds).map(k=>[k,0])),know:Object.fromEntries(Object.keys(tech).map(k=>[k,0])),
  pol:{share:1,ration:1,focus:1,wild:1,rule:1},land:{forest:95,game:91,fish:92,fruit:90},crop:0,
  leader:0,project:null,relation:id?12+int(25):0,contact:0,trade:0,ally:false,feud:0,harvest:0,
- daily:{in:0,out:0,loss:0},births:0,deaths:0,prior:0,party:0,shock:0,unrest:0,lastVote:0};
+ daily:{in:0,out:0,loss:0},births:0,deaths:0,arrivals:0,departures:0,flowSince:0,prior:0,party:0,shock:0,unrest:0,lastVote:0};
  w.tribes.push(t);society.upgrade(t);
  if(id){t.pol.share=int(3);t.pol.rule=int(3);t.pol.wild=int(3)}
+ const varied=!id&&w.varied;
  for(let i=0;i<n;i++){
-  let h=newClan(t,3+int(6)),a=person(t,h,0,20+int(16)+rnd(),!id?names[2*i]:null),b=person(t,h,1,19+int(14)+rnd(),!id?names[2*i+1]:null);
+  let h=newClan(t,3+int(6)),a=person(t,h,0,20+int(16)+rnd(),!id&&!varied?names[2*i]:null),b=person(t,h,1,19+int(14)+rnd(),!id&&!varied?names[2*i+1]:null);
   a.spouse=b.id;b.spouse=a.id;
-  for(let p of [a,b]){p.job=['hunt','gather','fish','wood','stone','herb','gather','wood','fish','gather'][(p.id-1)%10];p.skill[jobSkill[p.job]]+=18; memo(p,'与'+get(p.spouse).name+'在'+t.name+'成家。')}
+  for(let p of [a,b]){
+   if(!varied){
+    p.job=['hunt','gather','fish','wood','stone','herb','gather','wood','fish','gather'][(p.id-1)%10];
+    p.skill[jobSkill[p.job]]+=18
+   }
+   memo(p,'与'+get(p.spouse).name+'在'+t.name+'成家。')
+  }
  }
+ if(varied)openingTrades(t);
  elect(t,false);return t
 }
-function start(seed=887131){
+function start(seed=887131,varied=seed!==887131){
  w={v:1,seed:seed>>>0,initial:seed>>>0,day:0,pid:0,fid:0,people:{},tribes:[],logs:[],years:[],pinned:[],event:null,nextEvent:0,weather:0,temp:17,wet:0,lastRelief:-99,lastFeast:-99,raid:0,auto:false,manage:false,ended:false};
+ if(varied)w.varied=true;
  tribe(0,10);tribe(1,9);tribe(2,12);tribe(3,8);
  log('十对夫妻在河湾升起第一堆火，推举'+get(home().leader).name+'主持议事。','home',home().leader);
- event('first');society.init();annal();return w
+ event('first');society.init();annal();tasks.init();return w
 }
 function summary(t=home()){
  let ps=folk(t),need=ps.reduce((s,p)=>s+demand(p),0),privateFood=Object.values(t.houses).reduce((s,h)=>s+h.food,0);
@@ -139,11 +169,9 @@ function marry(t,p,q){
  let h=newClan(t);
  for(let r of [p,q]){
   let old=t.houses[r.h],n=t.ids.reduce((s,i)=>s+(get(i).h===r.h),0);
-  let amount=old.food/n;old.food-=amount;t.houses[h].food+=amount;r.h=h;
-  for(let id of t.ids){
-   let child=get(id);
-   if(age(child)<16&&child.h===old.id&&child.parents.includes(r.id))child.h=h
-  }
+  let group=families.dependents(t,r),amount=old.food*group.length/n;
+  old.food-=amount;t.houses[h].food+=amount;
+  for(let q of group)q.h=h
   r.spouse=r===p?q.id:p.id;r.mood=95;memo(r,'与'+get(r.spouse).name+'组成了新家庭。')
  }
  cleanHouses(t);if(!t.id)log(p.name+'与'+q.name+'在篝火边结为伴侣。','life',p.id)
@@ -152,10 +180,11 @@ function cleanHouses(t){let hs=new Set(t.ids.map(i=>get(i).h));for(let k in t.ho
 function transfer(t,u,ps){
  if(!ps.length)return;
  let h=newClan(u);
+ t.departures+=ps.length;u.arrivals+=ps.length;
  for(let p of ps){
   let f=t.houses[p.h],n=t.ids.reduce((s,id)=>s+(get(id).h===p.h),0);
   u.houses[h].food+=f.food/n;f.food-=f.food/n;
-  t.ids.splice(t.ids.indexOf(p.id),1);u.ids.push(p.id);p.tribe=u.id;p.h=h;p.trust=65;p.grief=18;p.friend=0;p.bond=0;
+  t.ids.splice(t.ids.indexOf(p.id),1);u.ids.push(p.id);p.tribe=u.id;p.h=h;p.moved=w.day;p.trust=65;p.grief=18;p.friend=0;p.bond=0;
   memo(p,'离开'+t.name+'，在'+u.name+'重新安家。')
  }
  cleanHouses(t);if(!t.ids.includes(t.leader))elect(t);if(!u.leader)elect(u)
@@ -165,12 +194,13 @@ function die(t,p,why){
  if(p.spouse){let q=get(p.spouse);q.spouse=0;q.cool=Math.max(q.cool,w.day+180);memo(q,'失去了伴侣'+p.name+'。');p.former=q.id;p.spouse=0}
  for(let id of t.ids){let q=get(id);if(q.h===p.h||q.friend===p.id||q.parents.includes(p.id)){q.grief=100;q.mood=Math.max(0,q.mood-30);if(q.friend===p.id){q.friend=0;q.bond=0}}}
  t.ids.splice(t.ids.indexOf(p.id),1);
- if(!t.id||w.pinned.includes(p.id))log(p.name+'因'+why+'离世，享年'+age(p)+'岁。','death',p.id);
+ if(!t.id||w.pinned.includes(p.id))log(p.name+'因'+why+'离世，'+(age(p)>=2?'享年':'生于'+date(p.born)+'，')+families.ageText(p)+'。','death',p.id);
  if(t.leader===p.id)elect(t);
  cleanHouses(t)
 }
 function birth(t,p){
- let f=get(p.father),baby=person(t,p.h,int(2),0,null,[p.id,f.id]);t.births++;p.gest=0;p.cool=w.day+720+int(680);p.health-=7;p.energy=20;
+ let f=get(p.father),baby=person(t,p.h,int(2),0,null,[p.id,f.id]);t.births++;p.gest=0;
+ p.why='刚刚生下了'+baby.name;p.lastBirth=w.day;p.youngest=baby.id;p.cool=w.day+360+int(180);p.health=Math.max(1,p.health-7);p.energy=20;
  memo(baby,'在'+t.name+'出生。');memo(p,'迎来孩子'+baby.name+'。');if(f.death==null)memo(f,'迎来孩子'+baby.name+'。');
  if(!t.id)log(p.name+'的孩子'+baby.name+'出生了。','life',baby.id)
 }
@@ -202,18 +232,26 @@ function social(t,ps,days){
    let match=singles.filter(r=>compatible(p,r));
    if(match.length)marry(t,p,match.sort((x,y)=>(x.id===p.friend?-30:Math.abs(age(x)-a))-(y.id===p.friend?-30:Math.abs(age(y)-a)))[0])
   }
-  if(p.sex&&p.spouse&&!p.gest&&a>=18&&a<43&&p.cool<=w.day&&p.health>50&&p.full>77){
-    let chance=.050*(a<30?1:a<36?.75:.33)*clamp(.16+days/58,.14,1.16)*clamp(1.66-ps.length/(39+Math.min(14,t.b.field*2)),.055,1)*clamp(1.66-ps.length/beds(t)*.78,.12,1)*(p.mood/100+.2);
-    if(rnd()<chance){p.gest=w.day+265+int(14);p.father=p.spouse;memo(p,'和'+get(p.spouse).name+'开始期待新生命。');if(!t.id)log(p.name+'有了身孕，约三个季节后临盆。','life',p.id)}
+  if(p.sex&&p.spouse&&!p.gest&&a>=18&&a<45&&p.cool<=w.day){
+   let q=get(p.spouse),plan=families.outlook(t,p,days);
+   if(rnd()<plan.chance){
+    p.gest=w.day+265+int(14);p.father=q.id;
+    memo(p,'与'+q.name+'一起等待孩子出生。');memo(q,'与'+p.name+'一起等待孩子出生。');
+    if(!t.id)log(p.name+'有了身孕，她和'+q.name+'约三个季节后将迎来孩子。','life',p.id)
+   }
   }
   if(p.health<65||p.trust<35)p.prestige*=.98
  }
+}
+function relocate(t){
  if(!t.id&&t.ids.length>6&&w.day%90===0){
+  let ps=folk(t);
   let unhappy=ps.filter(p=>(p.trust<38||p.full<35)&&age(p)>=18&&p.will>.3);
   t.unrest=unhappy.length>ps.length*.18?t.unrest+1:Math.max(0,t.unrest-1);
   if(unhappy.length&&rnd()<.86){
-   let p=pick(unhappy),group=ps.filter(q=>q.h===p.h),u=pick(w.tribes.filter(a=>a.id&&a.ids.length));
-   if(t.unrest>=2&&w.tribes.length<tribeNames.length){
+   let p=pick(unhappy),group=ps.filter(q=>q.h===p.h),u=host(t,group);
+   if(t.unrest>=2&&w.tribes.length<tribeNames.length&&t.wood>=10&&t.stone>=3){
+    t.wood-=10;t.stone-=3;
     u=tribe(w.tribes.length,0);u.wood=10;u.stone=3;u.herb=0;u.know={...t.know};u.relation=-18;u.shelter=4;
     let hs=[...new Set([p.h,...unhappy.map(a=>a.h)])].slice(0,Math.max(1,Math.floor(Object.keys(t.houses).length/3)));
     for(let h of hs)transfer(t,u,ps.filter(q=>q.h===h));
@@ -222,18 +260,38 @@ function social(t,ps,days){
   }
  }
 }
+// Only move once per day. Evaluate food, kin and space after the whole family moves in.
+function host(t,group){
+ let best,high=-Infinity;
+ for(let u of w.tribes){
+  if(t===u||!u.ids.length||(t.id?Math.min(t.relation,u.id?u.relation:100):u.relation)<-15)continue;
+  let site=families.destination(u,group);
+  if(site.days<25+25*(u.scarcity||0)||site.room<0)continue;
+  if(site.score>high){best=u;high=site.score}
+ }
+ return best
+}
 // Families can leave a hungry camp before illness and undernutrition become fatal.
 function seekRefuge(t){
- let groups=[...society.group(t).values()];
- let candidates=groups.filter(g=>g.adults.length&&g.days<1.5&&g.ps.some(p=>p.full<76||p.will>.75&&p.trust<75));
- if(!candidates.length)return;
- let hosts=w.tribes.filter(a=>a.id!==t.id&&a.ids.length&&a.food>a.ids.length*15&&a.ids.length<beds(a)*1.32);
- hosts=hosts.filter(a=>((!a.id?t.relation:a.relation)>-15));
- if(!hosts.length)return;
- let g=candidates.sort((a,b)=>b.rep.bold-a.rep.bold)[0],u=hosts.sort((a,b)=>b.food/b.ids.length-a.food/a.ids.length)[0];
- if(g.ps.length===t.ids.length||rnd()>.48+.35*g.rep.bold)return;
- transfer(t,u,g.ps);
- if(!t.id||!u.id)log(g.rep.name+'一家在'+t.name+'断粮，动身迁往'+u.name+'。','world',g.rep.id)
+ const winter=season()===3,untilSpring=360-w.day%360;
+ if(t.food>=t.ids.length*(winter?untilSpring*.5+4:4))return;
+ const s=summary(t),urgent=t.food<s.need*3;
+ // Households with dependents can leave before running out of winter provisions.
+ if(!urgent&&(!winter||w.day%12||s.days>=untilSpring*.5))return;
+ const candidates=[...society.group(t,s.ps).values()].filter(g=>{
+  if(!g.adults.length||g.ps.length===t.ids.length||g.ps.some(p=>p.moved===w.day))return false;
+  return urgent?g.days<1.5&&g.ps.some(p=>p.full<76||p.will>.75&&p.trust<75):
+   g.dependents&&g.days<untilSpring*.18&&!g.ps.some(p=>p.moved!=null&&w.day-p.moved<90)
+ });
+ for(const g of candidates.sort((a,b)=>b.rep.bold-a.rep.bold)){
+  const u=host(t,g.ps);
+  if(!u)continue;
+  if(!urgent&&families.destination(u,g.ps).days<s.days+20)continue;
+  if(rnd()>.48+.35*g.rep.bold)return;
+  transfer(t,u,g.ps);
+  if(!t.id||!u.id)log(g.rep.name+'一家'+(urgent?'在'+t.name+'缺粮':'担心存粮撑不过冬天')+'，动身迁往'+u.name+'。','world',g.rep.id);
+  return
+ }
 }
 function earlyHarvest(t=home(),preview=false,auto=false){
  let s=season();
@@ -254,10 +312,16 @@ function stepTribe(t){
  if(w.day-t.goodwillDay>=30){t.goodwill*=.86;t.goodwillDay=w.day}
  let s=season(),winter=s===3,rain=w.weather===2,dry=w.weather===3,cold=w.weather>=4,
  ps=folk(t),n=ps.length,need=0,sick=0,young=0,privateFood=0,land=t.land,b=t.b,pol=t.pol;
- for(let p of ps){need+=demand(p);if(p.sick)sick++;if(age(p)<4)young++}
- for(let h of Object.values(t.houses)){privateFood+=h.food;h.work*=.956;h.received*=.956;h.short=Math.max(0,h.short-1);h.need=0}
- for(let p of ps)t.houses[p.h].need+=demand(p);
+ for(let h of Object.values(t.houses)){privateFood+=h.food;h.work*=.956;h.received*=.956;h.short=Math.max(0,h.short-1);h.need=0;h.toddlers=0}
+ for(let p of ps){
+  const h=t.houses[p.h],ration=demand(p);
+  need+=ration;h.need+=ration;
+  if(p.sick)sick++;
+  if(age(p)<4)young++;
+  if(age(p)<3)h.toddlers++
+ }
  let days=(t.food+privateFood)/need,crowd=Math.max(0,n/beds(t)-1),leader=get(t.leader),legit=leader?clamp(leader.prestige/60):0;
+ families.rememberSeason(t,days);
  if(t.id&&w.day%15===0){
   t.pol.focus=days<35?0:t.project?2:1;
   if(!t.project)for(let k of [n+2>beds(t)?'hut':'store','store','net','well','field','herb','shop','hall','ditch','wall'])if(build(k,t))break
@@ -272,9 +336,11 @@ function stepTribe(t){
   let a=age(p),h=t.houses[p.h],job,why,compliance=clamp(.12+p.trust*.006+p.care*.35-p.will*.17+legit*.08+t.goodwill*.007),follow=rnd()<compliance,
   exert=clamp(p.health/142+.39,.23,1)*clamp(p.energy/95+.41,.45,1)*(a<16?.5:a>=62?.7:1)*(p.gest?.82:1)*(.88+p.drive*.22);
   p.give=0;p.take=0;p.keep=0;p.helped=0;
-  if(a<6){job='play';why=a<2?'依偎在家人身旁':'在营地追逐蝴蝶'}
+  if(a<1){job='infant';why='在家中吃奶和睡觉'}
+  else if(a<6){job='play';why=a<2?'依偎在家人身旁':'在营地追逐蝴蝶'}
   else if(p.health<17||p.energy<19||p.sick&&rnd()<.58||p.gest&&p.gest-w.day<16){job='rest';why=p.sick?'发热，需要静养':p.gest?'在家等待临盆':'身体疲惫，需要休息'}
-  else if(a<14&&rnd()<.78){job='learn';why='跟随长辈学习手艺'}
+  else if(families.recovering(p)){job='rest';why='分娩后留在家中休养'}
+  else if(a<14){job='learn';why='跟随长辈学习手艺'}
   else{
    let mission=society.incentive(t,p);
    let fa=foodBias*(.6+p.skill.wild/65)*(h.food<1?1.35:1)*(follow?1:pol.focus===0?.54:1)*(p.full<78?2:1),
@@ -290,6 +356,8 @@ function stepTribe(t){
    wi=(sick+young*.42)/n*6*(.25+p.care)*relax,
    wj=a>=32?.20*relax*(pol.rule===0?1.6:1):0,
    wk=(p.energy<45?1.85:.34)*relax*(1.35-p.drive);
+   // Repeated days of combining work and childcare make staying with the children more attractive.
+   if(h.toddlers)wi+=h.toddlers*(.35+p.care)*(1+(h.strain||0))*relax;
    if(society.sites[mission]){wh*=1.9;we*=1.44;wf*=1.44}
    if(mission==='care'||mission==='link')wi*=2.8;
    if(mission==='grove'){we*=.5;wb*=.65}
@@ -302,7 +370,7 @@ function stepTribe(t){
   p.job=job;p.why=why;
   let skill=jobSkill[job],eff=exert*(skill?.81+p.skill[skill]/129:1)*(.76+rnd()*.48),made=0;
   if(skill)p.skill[skill]=Math.min(100,p.skill[skill]+.19*(1-p.skill[skill]/105));
-  if(job==='rest'||job==='play'){p.energy+=24;p.health+=.18}
+  if(job==='rest'||job==='play'||job==='infant'){p.energy+=24;p.health+=.18}
   else if(job==='learn'){let k=pick(['wild','heal','craft','grow']);p.skill[k]=Math.min(55,p.skill[k]+(knows(t,'word')?.32:.18));p.energy+=8}
   else if(job==='gather'){made=eff*2.15*plants*(.25+land.fruit*.009);land.fruit-=made*.044;learn(t,'seed',1)}
   else if(job==='hunt'){
@@ -328,6 +396,7 @@ function stepTribe(t){
   p.prestige=Math.min(110,p.prestige*.99936);
  }
  society.careDay(t,ps);
+ families.childcare(t,ps);
  for(let k in land){
   let regen=k==='forest'?.61:k==='fruit'?plants*1.15:k==='game'?(.69*land.forest/100+.13):.79;
   land[k]=clamp(land[k]+regen*[.86,1,1.24][pol.wild]*(1.2-land[k]/142),0,100)
@@ -359,7 +428,7 @@ function stepTribe(t){
    }
   }
   let fallback=0;
-  if(p.full<62&&own+from<eat){
+  if(a>=6&&p.full<62&&own+from<eat){
    fallback=Math.min(eat-own-from,eat*(.09+p.skill.wild/290+p.drive*.13)*(winter?.75:1));
    daily.in+=fallback;daily.out+=fallback
   }
@@ -388,8 +457,8 @@ function stepTribe(t){
  }
  for(let [p,why] of dead)die(t,p,why);
  if(!t.ids.length){if(t.id)log(t.name+'部落最后一堆火熄灭了。','world');return}
+ if(dead.length&&w.day%30!==0)adoption(t,folk(t));
  if(w.day%30===0)social(t,folk(t),days);
- if(w.day%6===0&&t.ids.length>6&&t.food<need*3)seekRefuge(t);
  if(w.day%5===0)society.exchanges(t,folk(t));
  if(w.day%360===0||!t.leader&&w.day%30===0)elect(t);
  t.stone=Math.min(500+t.ids.length*2,t.stone);t.herb*=.998;t.daily=daily
@@ -400,7 +469,7 @@ function event(k){
   let pool=['teach','feast','contest','wood','storage','justice'];
   if(u){pool.push('visitor','visitor');if(u.herb>=8)pool.push('envoy')}
   if(s.sick)pool.push('ill','ill');if(s.days<17)pool.push('lean','lean');if(s.ps.length>beds(t))pool.push('crowd');
-  if(t.land.game<60)pool.push('wood');if(s.children>1)pool.push('learn');
+  if(t.land.game<60)pool.push('wood');if(s.ps.some(p=>age(p)>=6&&age(p)<16))pool.push('learn');
   k=pick(pool.filter(i=>i!==w.lastEvent))
  }
  let poor=s.ps.slice().sort((a,b)=>a.full-b.full||t.houses[a.h].food-t.houses[b.h].food)[0],
@@ -408,13 +477,15 @@ function event(k){
  needAid=poor&&poor.full<67&&t.food>8;
  if(k!=='first'&&needAid&&w.lastEvent!=='aid')k='aid';
  else if(k!=='first'&&hoarder&&w.lastEvent!=='stash'&&(t.pol.share===2||k==='justice'))k='stash';
+ const guest=k==='visitor'&&u?families.petition(u,t):null;
+ if(k==='visitor'&&!guest)k=s.ps.some(p=>age(p)>=6&&age(p)<16)?'learn':'wood';
  let cards={
  aid:['空了的陶罐',poor.name+'最近常常吃不饱，家里剩下 '+Math.floor(t.houses[poor.h].food)+' 份粮。有人请求从公共储备里拨一份给这家人。',['拨一袋口粮','从公仓拨 8 份给这户，家人对部落的信任提高。','food',8],['恢复按需分配','取消节粮，落实按需供给，所有家庭都能受益。'],['坚持现有办法','不动用库存，这户会对部落更失望。']],
  stash:['多留的一份',(hoarder?.name||'猎手')+'悄悄多留了一些食物，被同伴看见了。大家围在火边，等首领裁决。',['公开宽免','这户重拾信心，其他家庭的信任 −2。'],['收回余粮','取走这家一半的私粮，其他族人信任 +2，这家人会记住此事。'],['重议分粮','改为各户自留，今后只交三成。']],
  first:['第一份猎物',v.name+'扛回猎物。十户人家围着篝火，有人提议把收获都交给部落，也有人想先养活家人。今后怎么分？',['公私兼顾','约七成交给部落，余下归各家。'],['全部入仓','照顾弱者，但有人会私藏收获。'],['多留给家人','只收三成，家庭间的差距会拉大。']],
  feast:['河岸的夜宴','有人提议拿出存粮，让各家来火边唱歌。',['围火聚餐','花费 38 食物，30 天内心情改善。','food',38],['只讲旧事','节省口粮，口传经验 +20。']],
  contest:['谁来拿火把',chief.name+'的决定遭到质疑，几个猎人要求重新推举带头人。',['交给大家','改为众人推举，信任 +5。'],['维持原议','维持制度，首领声望 +10，信任 −4。']],
- visitor:['山口的来客',u?.name+'部落的一家人带着行囊出现在山道上，他们希望在这里安家。',['分出一块地','接纳一家人，消耗 24 食物。','food',24],['送些草药','赠出 3 草药，两部关系 +10。','herb',3],['婉拒请求','留住物资，关系 −4。']],
+ visitor:['山口的来客',guest&&u.name+'的'+guest.name+'一家 '+guest.size+' 口，'+guest.why+'，希望在这里安家。',['分出一块地','接纳一家人，消耗 24 食物。','food',24],['送些草药','赠出 3 草药，两部关系 +10。','herb',3],['婉拒请求','留住物资，关系 −4。']],
  envoy:['河对岸的信使',u?.name+'的使者带来一包草药，想借用我们的木材修补屋顶。',['换取药材','给出 24 木材，换入 8 草药，关系 +8。','wood',24],['让他们回去','关系 −3。']],
  ill:['火堆旁的咳声','最近已有 '+s.sick+' 人染病。有人主张立刻分药，也有人想等病情加重再用。',['集中照料','用 4 草药缩短病程，信任 +3。','herb',4],['改变劳动安排','倡议休养，直至你再次调整。']],
  lean:['见底的陶罐','各家的食物合计只够约 '+s.days+' 天，族人想知道接下来怎么办。',['动员寻找食物','改为备粮，恢复按需分配。'],['缩减口粮','实行节省配给，留意饥饿人数。']],
@@ -426,7 +497,7 @@ function event(k){
  learn:['孩子的第一把石刀','年轻人想跟随老猎手出门，熟悉附近的山路。',['组织学艺','花费 12 食物，少年采猎技能 +8。','food',12],['留在营地','口传经验 +18。']]
  };
  let [title,body,...choices]=cards[k];
- w.event={k,title,body,choices,u:u?.id,who:k==='aid'?poor.id:k==='stash'?hoarder.id:k==='contest'?chief.id:k==='first'||k==='teach'?v.id:0,deadline:w.day+(k==='first'?30:40)};w.event.poll=society.ballot(w.event);w.lastEvent=k;
+ w.event={k,title,body,choices,u:u?.id,who:k==='aid'?poor.id:k==='stash'?hoarder.id:k==='contest'?chief.id:k==='first'||k==='teach'?v.id:0,deadline:w.day+(k==='first'?30:40)};if(guest)w.event.guest=guest.h;w.event.poll=society.ballot(w.event);w.lastEvent=k;
  if(k!=='first')log('议事 · '+title+'，等待你的意见。','event')
 }
 function decide(i,delegated=false){
@@ -454,7 +525,14 @@ function decide(i,delegated=false){
  case 'contest':if(!i)policy('rule',1);else if(p)p.prestige+=10;trust(i?-4:5);break;
  case 'feast':if(!i)t.party=w.day+30;else learn(t,'word',20);break;
  case 'envoy':if(!i){let sent=Math.min(8,u.herb);u.herb-=sent;t.herb+=sent;u.wood+=n}rel(i?-3:8);break;
- case 'visitor':if(i===1&&u)u.herb+=n;if(!i&&u?.ids.length){let h=get(pick(u.ids)).h,ps=folk(u).filter(q=>q.h===h);transfer(u,t,ps);log(ps[0].name+'一家 '+ps.length+' 人迁入了河谷。','world',ps[0].id)}else rel(i===1?10:-4);break;
+ case 'visitor':{
+  if(i===1&&u)u.herb+=n;
+  if(i){rel(i===1?10:-4);break}
+  // Saves from the original version did not keep the petitioner's household.
+  const h=e.guest??get(u?.ids[0])?.h,ps=u?folk(u).filter(q=>q.h===h):[];
+  if(!ps.length||!ps.some(q=>age(q)>=16)){t.food+=n;break}
+  transfer(u,t,ps);log(ps[0].name+'一家 '+ps.length+' 人迁入了河谷。','world',ps[0].id);break
+ }
  case 'ill':if(!i){for(let p of folk(t))p.sick=Math.max(0,p.sick-12);trust(3)}else policy('focus',3);break;
  case 'lean':policy('ration',i?0:1);if(!i)policy('focus',0);break;
  case 'teach':if(!i)learn(t,knows(t,'tool')?'word':'tool',70);else mood(-2);break;
@@ -462,9 +540,10 @@ function decide(i,delegated=false){
  case 'storage':if(!i)trust(2);else t.food*=.94;break;
  case 'justice':trust(i?-3:6);if(i&&p)p.prestige+=8;break;
  case 'crowd':if(!i)t.shelter+=3;else mood(-4);break;
- case 'learn':if(!i){for(let q of folk(t))if(age(q)<16)q.skill.wild=Math.min(100,q.skill.wild+8)}else learn(t,'word',18);break
+ case 'learn':if(!i){for(let q of folk(t))if(age(q)>=6&&age(q)<16)q.skill.wild=Math.min(100,q.skill.wild+8)}else learn(t,'word',18);break
  }
  let result=society.react(e,i);
+ if(e.k==='first')tasks.recordChoice();
  log((delegated?'族人商议':'议定')+'「'+e.title+'」 · '+label+'，'+result.support+' 人支持。','event');w.event=null;w.nextEvent=w.day+76+int(75);return true
 }
 function delegate(){
@@ -504,7 +583,7 @@ function action(k,id,check=false){
  if(k==='sell'){t.food-=55;u.food+=55;t.stone+=20;u.stone-=20;msg='换回 20 石料'}
  if(trade)u.relation+=5;
  if(give){t.food-=30;u.food+=30;u.relation+=16+t.b.hall*4;msg='送去食物，双方关系改善'}
- if(k==='ally'){u.ally=true;msg='约定在饥荒时互相支援'}
+ if(k==='ally'){u.ally=true;tasks.check();msg='约定在饥荒时互相支援'}
  if(k==='share'){let key=Object.keys(tech).find(k=>!knows(t,k)&&u.know[k]>t.know[k]);learn(t,key,Math.min(130,u.know[key]-t.know[key]));msg='交流了「'+tech[key][0]+'」经验'}
  if(k==='raid'){
   u.ally=false;u.relation-=70;boost(t,'trust',-7);
@@ -524,7 +603,20 @@ function neighbors(){
   if(w.day%90===0&&!u.ally)u.relation=clamp(u.relation+int(9)-4,-100,100);
   if(w.day%180===0&&rnd()<.7){
    let a=folk(t).filter(q=>!q.spouse&&age(q)>=18&&age(q)<42),b=folk(u).filter(q=>!q.spouse&&age(q)>=18&&age(q)<42);
-   if(a.length&&b.length&&u.relation>=10&&t.food>t.ids.length*10){let p=pick(a),q=b.find(q=>compatible(p,q));if(q){transfer(u,t,folk(u).filter(k=>k.id===q.id||k.h===q.h&&age(k)<16&&k.parents.includes(q.id)));marry(t,p,q);log(q.name+'从'+u.name+'迁来，与伴侣共同生活。','world',q.id)}}
+   if(a.length&&b.length&&u.relation>=10){
+    let p=pick(a),q=b.find(q=>compatible(p,q));
+    if(q){
+     const homeGroup=families.dependents(t,p),awayGroup=families.dependents(u,q);
+     if([...homeGroup,...awayGroup].some(k=>k.moved===w.day))continue;
+     const here=families.destination(t,awayGroup),there=families.destination(u,homeGroup);
+     if(!there.viable&&!here.viable)continue;
+     const leave=!here.viable||there.viable&&there.score>here.score,site=leave?there:here;
+     const dest=leave?u:t,group=leave?homeGroup:awayGroup;
+     transfer(leave?t:u,dest,group);marry(dest,p,q);
+     const msg=p.name+'和'+q.name+'在'+dest.name+'安家，'+(site.kin?'附近有亲人能搭把手。':site.room>=0?'搬过去后有住处和口粮。':'粮食够吃，暂时要挤一挤。');
+     if(leave)log(msg,'world',p.id);else log(msg,'world',q.id)
+    }
+   }
   }
  }
 }
@@ -553,13 +645,16 @@ function tick(){
  w.day++;
  society.weatherDay();
  for(let t of w.tribes)stepTribe(t);
+ // A person who crossed the valley must not work, eat or undergo a second birth check that day.
+ if(w.day%90===0)relocate(home());
+ if(w.day%6===0)for(let t of w.tribes)if(t.ids.length>6)seekRefuge(t);
  if(!home().ids.length){w.ended=true;log('最后一堆火熄灭了。','death');return}
  if(w.day%30===0)neighbors();
  if(w.day%90===0){let s=summary();log(seasons[season()]+'季到来。'+s.ps.length+' 位族人，余粮可用约 '+s.days+' 天。','season')}
  if(w.day%360===0)annal();
  if(w.event&&['visitor','envoy'].includes(w.event.k)){
   let u=w.tribes[w.event.u];
-  if(!u?.ids.length||w.event.k==='envoy'&&u.herb<8){log('邻部使者因物资变化返回了家乡。','world');w.event=null;w.nextEvent=w.day+25}
+  if(!u?.ids.length||w.event.k==='envoy'&&u.herb<8||w.event.guest&&!folk(u).some(p=>p.h===w.event.guest&&age(p)>=16)){log('邻部的情况有变，这次请求作罢。','world');w.event=null;w.nextEvent=w.day+25}
  }
  if(w.event&&['aid','stash'].includes(w.event.k)){
   let q=get(w.event.who);
@@ -567,8 +662,9 @@ function tick(){
  }
  society.publicDay();
  if(!w.event&&!w.promise&&w.day>=w.nextEvent)event();
- if(w.event&&(w.auto||w.day>=w.event.deadline))delegate()
+ if(w.event&&(w.auto||w.day>=w.event.deadline))delegate();
+ tasks.check()
 }
-return {start,carryOut,earlyHarvest,get w(){return w},load(state){w=state;society.init()},society,tick,home,get,folk,age,demand,date,season,year,summary,colors,resources,skills,jobs,policies,builds,tech,knows,cost,beds,stage,weather,seasons,build,canBuild,cancel,policy,decide,delegate,action,clamp};
+return {start,carryOut,earlyHarvest,get w(){return w},load(state){w=state;society.init();families.restore();tasks.init()},tasks,families,society,tick,home,get,folk,age,demand,date,season,year,summary,colors,resources,skills,jobs,policies,builds,tech,knows,cost,beds,stage,weather,seasons,build,canBuild,cancel,policy,decide,delegate,action,clamp};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=Sim;

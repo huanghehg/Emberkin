@@ -25,6 +25,7 @@ for(const seed of [887131,100,900,111]){
    assert.deepEqual({pop:t.ids.length,days:S.summary().days,trust:Math.round(S.summary().trust)},expected);
   }
  }
- console.log({seed,years:w.day/360,stage:S.stage(t),pop:t.ids.length,high,pledges,kept,changes,proposers:voters.size,care:t.careTotal,foodGiven:Math.floor(t.giftTotal),sites,events});
+ console.log({seed,years:w.day/360,stage:S.stage(t),pop:t.ids.length,births:t.births,deaths:t.deaths,arrivals:t.arrivals,departures:t.departures,high,pledges,kept,changes,proposers:voters.size,care:t.careTotal,foodGiven:Math.floor(t.giftTotal),sites,events});
+ assert.equal(t.ids.length,20+t.births-t.deaths+t.arrivals-t.departures);
  assert.ok(pledges>1&&kept>0)
 }

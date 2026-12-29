@@ -46,24 +46,6 @@ const aids={
  hall:['build','修建议事长屋','为长屋留出木石，备料开工。入冬前需要给取暖留些柴火。'],
  well:['build','修建石井','备好石料开工。病人可先在政令中集中救治。'],
  depot:['build','修建粮仓','备好材料后，愿意帮忙的人会自己过来。'],hut:['build','营建长屋','工程需要木材和石料，已有工程时需先完工或停建。'],fire:['policy','安排营造','倡议营造能鼓励伐木。也可以用食物换邻部的木材。'],grove:['policy','调整采猎','封山育林或把人手分到农田，能让山林慢慢恢复。'],field:['build','开垦农田','备好木石，立刻动工。过了夏天才建成的田地，要来年才能播种。'],store:['policy','动员备粮','试着增加上交份额，或通过邻部交易补充公粮。'],aid:['policy','保障口粮','按需发放，先查清是公仓见底还是个别家庭挨饿。'],fair:['policy','调整分配','改为各户自留，或在人情里拨粮给短缺家庭。每次清点时至少八成家庭需要存够两天口粮。'],link:['network','促成结伴','在人情里让余粮充足的家庭与困难户结伴，有余力时他们才会帮忙。'],care:['network','查看互助','让有余力的邻居与病弱家庭结伴，也可在政令中倡议休养。每对家庭的连续照料每十三天记一次。']};
-function sidebarStory(t){
- let q=state.promise,r=state.promises[0];
- if(state.event||state.ended)return '';
- if(q){
-  let prog=C.progress(q);
-  return `<div class="spread"><b class="tagline">篝火之约</b><small>剩 ${q.end-state.day} 天</small></div>
-  <h3>${q.title}</h3><p>${prog.label}</p><div class="meter gap"><b style="width:${prog.ratio*100}%"></b></div>
-  ${btn('promise','查看约定 '+svg('arrow',17),true,false,'wide')}`
- }
- if(r&&state.notice){
-  return `<div class="spread"><b class="${r.ok?'good':'danger'}">${r.ok?'兑现了约定':'没能兑现'}</b><small>${S.date(r.done)}</small></div><h3>${r.title}</h3><p>${r.why}</p>${btn('promise','查看结果 '+svg('arrow',17),true,false,'wide')}`
- }
- if(state.nextPetition&&state.day<80&&state.nextPetition>state.day&&state.promiseCount===0){
-  let a=C.readiness(),d=state.nextPetition-state.day;
-  return `<div class="spread"><b class="tagline">分粮之后</b><small>${d} 天后碰面</small></div><h3>${a.n-a.ready} 户私粮不足两天</h3><p>公仓还能供全村吃 ${Math.floor(t.food/S.summary().need)} 天。各家打算围火谈谈这次分粮的结果。</p>${btn('network','看看各家 '+svg('arrow',17),true,false,'wide')}`
- }
- return ''
-}
 function witness(q){
  let p=S.get(q.who),a=q.before,b=q.after;
  if(!a||!b)return '';
@@ -81,7 +63,7 @@ function promiseView(){
  <p class="gap">${personLink(S.get(q.who))} 提议，${q.backers.length} 人赞同。${q.desc}</p>
  ${bar('进度',100*prog.ratio,'#e8ba66')}<p>${prog.label}</p>
  ${q.kind==='fair'?`<div class="checks">${[1,2,3,4].map(i=>{let l=q.checks[i-1];return `<div class="${l?(l.good?'good':'danger'):''}">${S.date(q.start+i*10)}<br><b>${l?l.ready+' / '+l.n+' 户':'待清点'}</b></div>`}).join('')}</div>${belowReserve(t)}`:''}
- <hr><p>${state.manage?'族人已获授权，可以自行落实约定。':''}${aids[q.kind][2]}</p><div class="flex gap">${btn(aids[q.kind][0],aids[q.kind][1],true)}${aids[q.kind][0]!=='network'?btn('network','人情往来'):btn('policy','查看政令')}${btn('runTo','推进到结果')}</div>
+ <hr><p>${state.manage?'族人已获授权，可以自行落实约定。':''}${contractStep(t,q).hint}</p><div class="flex gap">${btn(contractStep(t,q).a,contractStep(t,q).label,true)}${aids[q.kind][0]!=='network'?btn('network','人情往来'):btn('policy','查看政令')}${t.project?btn('policy:focus','倡议营造'):''}${btn('runTo','推进到结果')}</div>
  </div>`:latest?`<div class="tile contract"><span class="${latest.ok?'good':'danger'}">${latest.ok?'践诺':'失约'} · ${S.date(latest.done)}</span><h2>${latest.title}</h2>
  <p class="gap">${personLink(S.get(latest.who))} 当初提议，${latest.backers.length} 人支持。${latest.why}</p>${witness(latest)}
  <p>${latest.ok?'仍在部落的支持者信任增加 9 点，其他人增加 3 点。':'仍在部落的支持者信任减少 14 点，其他人减少 4 点。'}首领声望 ${latest.ok?'+7':'−12'}。</p>
@@ -118,6 +100,7 @@ function familyMap(t){
  <div class="flex gap">${a.ps.map(personLink).join(' ')}</div>
  <div class="foodTotal gap"><b>${a.f.food.toFixed(1)}</b> 份私粮 <small>约 ${a.days.toFixed(1)} 天</small></div>
  <p>${a.ps.some(p=>p.full<65)?'<span class="danger">有人挨饿</span>':a.dependents?a.dependents+' 人需要照顾':'暂无病弱或幼儿'}</p>
+ ${familyCare(a.ps)}
  <p>${mate?`与<button class="link" data-a="network:${mate.h}">${mate.rep.name}家</button>结伴，余 ${partner.end-state.day} 天。`:'可以邀请一户邻居相互照应。'}</p>
  <div class="stack gap">${btn('introduce:'+h,mate?'已经结伴':'邀请邻居结伴',!mate,!!mate||!a.adults.length)}
  ${btn('grant:'+h,err||'拨 8 份公粮',false,!!err)}
@@ -156,7 +139,7 @@ function outlookView(){
  <div class="forecastSummary"><h3>${a.label} · ${a.ended?'第 '+a.days+' 天火堆熄灭':'一年后'}</h3>
  <p>${['议事按部落规矩表决，接下各户留粮的约定后，改为多留给家人。','最初选择全部入仓，遇到修粮仓的提议就优先采纳。','最初让家庭多留粮食，优先考虑各户储备。'][i]}其他决议按大家的意见办理，尝试为承诺调配人手和材料。</p>
  <div class="facts gap"><span><b>${a.publicFood}</b>公粮</span><span><b>${a.privateFood}</b>私粮</span><span><b>${a.shares}</b>邻里赠粮</span><span><b>${a.care}</b>跨户照料人日</span></div>
- <p>${a.births} 人出生，${a.deaths} 人离世。${a.hungry?'饱腹不足 65% 的累计 '+a.hungry+' 人日。':'无人持续挨饿。'}${a.promises.length?'兑现了 '+a.promises.filter(x=>x.ok).length+' / '+a.promises.length+' 项到期或完成的约定。':''}</p></div>
+ <p>${a.births} 人出生，${a.deaths} 人离世，迁入 ${a.arrivals} 人，迁出 ${a.departures} 人。${a.hungry?'饱腹不足 65% 的累计 '+a.hungry+' 人日。':'无人持续挨饿。'}${a.promises.length?'兑现了 '+a.promises.filter(x=>x.ok).length+' / '+a.promises.length+' 项到期或完成的约定。':''}</p></div>
  <div class="stack gap">${a.spans.map(sp=>`<div class="spanStory"><div class="spread"><b>${S.date(sp.start)} 起</b><small>期末余粮约 ${sp.days} 天</small></div>${sp.items.map(l=>`<p>${l.msg}</p>`).join('')||'<p>这段时间，河谷平静无事。</p>'}</div>`).join('')}</div>
  <p class="gap">这是一组模拟结果。部落里的相遇、疾病和收获含有随机性，单次差异不能说明哪套制度更好。</p>
  ${btn('close','回到原来的河谷',true,false,'wide')}`

@@ -1,6 +1,6 @@
 'use strict';
 // Household exchanges, deliberation and public promises. No UI code or ambient RNG.
-function createCommunity({world,home,get,folk,age,demand,beds,summary,clamp,memo,log,season,year,knows,builds,canBuild}){
+function createCommunity({world,home,get,folk,age,demand,beds,summary,clamp,memo,log,season,year,knows,builds,canBuild,onPair}){
  const sites={depot:'store',hut:'hut',field:'field',hall:'hall',well:'well'};
  const living=p=>p&&p.death==null;
  const today=()=>world().day;
@@ -69,7 +69,7 @@ function createCommunity({world,home,get,folk,age,demand,beds,summary,clamp,memo
   let p=g.rep,q=u.rep;
   connect(t,a,b,0,0,12);remember(p,q,8);remember(q,p,8);
   memo(p,'和'+q.name+'家约定，接下来九十天彼此照应。');memo(q,'和'+p.name+'家约定，接下来九十天彼此照应。');
-  record(t,{from:p.id,to:q.id,a,b,kind:'pair'});
+  record(t,{from:p.id,to:q.id,a,b,kind:'pair'});onPair?.();
   log(p.name+'家与'+q.name+'家围火结伴，约好九十天内互相搭手。','ties',p.id);return ''
  }
  // Allocate actual care work. A person spends this working day caring for one recipient.
@@ -93,7 +93,7 @@ function createCommunity({world,home,get,folk,age,demand,beds,summary,clamp,memo
    let q=best;p.caringFor=q.id;q.caredBy=p.id;p.why='今天留下照料'+q.name;
    if(p.h===q.h)continue;
    let l=connect(t,p.h,q.h,0,1,4);t.careTotal++;p.prestige+=.08;
-   let parent=q.parents.map(get).find(a=>living(a)&&a.h===q.h)||q;
+   let parent=[...q.parents,q.guardian].map(get).find(a=>living(a)&&a.h===q.h)||q;
    remember(parent,p,3);
    // Relief goes to an actual caregiver, freeing energy for the following day.
    if(parent!==q){parent.energy=Math.min(100,parent.energy+2);parent.relieved=p.id}

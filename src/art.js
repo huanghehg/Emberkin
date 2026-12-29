@@ -107,7 +107,7 @@ function hut(x,y,scale=1,hue=0,type='hut'){
  r(pole-3,top-H+1,6,2,'#5d371d');r(pole-3,top-H+1,5,1,'#d2994f');
  if(type==='hut'&&hue%3===1){r(x-6,top+2,4,h*.52,'#b44324');r(x-6,top+3,4,1,'#f6b849')}
  if(type==='herb'){r(x-7,top+1,13,6,'#2a6352');r(x-2,top+1,3,6,'#f8efca');r(x-4,top+3,7,2,'#f8efca')}
- if(type==='store')logpile(x+11,y);
+
  if(type==='shop'){stone(x+10,y,5);r(x-6,y-9,9,7,'#b9401d');r(x-4,y-5,5,3,'#ffd15b')}
 }
 function flame(x,y,f,size=1){
@@ -122,6 +122,10 @@ function flag(x,y,f=0){
  for(let i=0;i<15;i++){let j=y-25+round(Math.sin(f+i/3));r(x+2+i,j,1,i>9?17-i:10,'#822717');r(x+2+i,j,1,i>9?16-i:9,i<8?'#e45224':'#b9341c');dot(x+i+2,j,'#f69835')}
  line(x+4,y-19,x+7,y-23,'#ffe595');line(x+7,y-23,x+9,y-19,'#ffe595');r(x+5,y-19,5,1,'#ffe595')
 }
+function head(x,y,p){
+ let hair=['#33251f','#513329','#342c2e','#753b25'][p.hair];
+ sprite(x-4,y,[p.sex?' hhhhhh  ':'   hhhh  ',p.sex?'hhhhhhhh ':'  hhhhhh ',' hhhhhhh ',' hhccccc ',' hsssss  ',' hhskssk ',p.sex?'hhsssss  ':'  sssss  ',p.sex?'hhbssb   ':'  bssb   '],{h:hair,s:['#e1a367','#ffd193','#bc7b4d'][p.skin],b:'#7e4027',k:'#44271e',c:Sim.colors[p.color]})
+}
 function person(x,y,p,f=0,flip=false,child=false){
  let palette={h:['#33251f','#513329','#342c2e','#753b25'][p.hair],k:'#44271e',s:['#e1a367','#ffd193','#bc7b4d'][p.skin],b:'#7e4027',w:'#fff1ba',c:Sim.colors[p.color],p:'#402e26'};
  let rows=['   hhhh  ','  hhhhhh ',' hhhhhhh ',' hhccccc ',' hsssss  ',' hhskssk ','  sssss  ','  bssb   ',' cccwcc  ','kcccwcck ','sccwcccs ','sbbbbbb  ',' cccccc  ',f?'  pp  pp ':' pp  pp  ',f?'  kk   kk':' kk  kk  '];
@@ -129,9 +133,12 @@ function person(x,y,p,f=0,flip=false,child=false){
  if(child)rows.splice(8,3);
  sprite(x-4,y-rows.length,rows,palette,1,flip)
 }
+function wrappedBaby(x,y,p,flip){
+ sprite(x-3,y-10,['  kkk  ',' ksssk ',' kskss ',' wsssw ',' wcwww ',' cwccc ','  ccc  '],{k:'#44271e',s:['#e1a367','#ffd193','#bc7b4d'][p.skin],w:'#fff1ba',c:Sim.colors[p.color]},1,flip)
+}
 function portrait(p,size=3){
  const cv=document.createElement('canvas');cv.width=11;cv.height=11;let old=c;target(cv.getContext('2d'));r(0,0,18,18,'#334746');oval(5,6,5,5,'#536354');
- person(5,16,p);c=old;return cv.toDataURL()
+ if(Sim.age(p)<1)wrappedBaby(5,12,p,false);else person(5,16,p);c=old;return cv.toDataURL()
 }
 function deer(x,y,f=0){
  shadow(x,y,10,2);
@@ -219,7 +226,7 @@ function ground(t){
   if(y>315&&x>257&&x<512&&y<390)continue;
   trees.push([x,y,h,ri(3)===1])
  }
- trees.push([238,268,35,1],[223,274,26,0],[238,171,39,0],[528,240,40,1],[561,271,55,0],[518,122,30,0],[257,329,32,1],[393,119,23,0]);
+ trees.push([238,268,35,1],[223,274,26,0],[561,271,55,0],[518,122,30,0],[393,119,23,0]);
  for(let [x,y,h,o] of trees.sort((a,b)=>a[1]-b[1])){
   shadow(x,y,round(h*.4),round(h*.08));(o?oak:pine)(x,y,h)
  }
@@ -230,6 +237,9 @@ function ground(t){
  for(let [x,y] of [[518,190],[562,300],[223,316],[111,182],[83,300],[320,120]]){
   for(let i=0;i<8;i++)stone(x+ri(27)-14,y+ri(12)-6,3+ri(7))
  }
+ // Keep plants and boulders in place while their workers are away.
+ for(let job of ['gather','herb'])for(let [i,[x,y]] of sites[job].entries())work.patch(x,y,i%2?-1:1,job);
+ for(let [x,y] of sites.stone)stone(x,y,6);
  for(let i=0;i<huts.length;i++){let [x,y]=huts[i];hut(x,y,.84+(y-146)*.0014,i)}
  for(let [x,y] of [[253,249],[434,151],[494,262],[347,156],[314,281]])logpile(x,y);
  for(let [x,y] of [[293,210],[383,272],[445,200],[306,161]]){
@@ -243,9 +253,10 @@ function ground(t){
 }
 function structure(k,n){
  let [x,y]=locations[k];
- if(k==='hut'){for(let i=0;i<Math.min(n,7);i++)hut(...[[532,291],[375,343],[255,361],[569,325],[450,383],[334,392],[519,367]][i],1.14,1);return}
+ if(k==='store'){hut(x,y-7,1.05,0,k);work.store(x,y);return}
+ if(k==='hut'){for(let i=0;i<Math.min(n,cabins.length);i++)hut(...cabins[i],1.14,1);return}
  if(k==='field'){
-  for(let j=0;j<Math.min(4,n);j++){
+  for(let j=0;j<Math.min(8,n);j++){
    let a=x-28+(j%2)*53,b=y-6+floor(j/2)*22;
    r(a,b-14,50,20,'#704626');
    for(let i=0;i<4;i++){
@@ -256,38 +267,136 @@ function structure(k,n){
  }
  if(k==='wall'){for(let i=0;i<57;i++){let a=x+4*i,b=y+round(7*sin(i/17));if(i>9&&i<16)continue;r(a,b-10,3,12,'#80502a');r(a,b-10,1,11,'#df9f58');r(a,b-4,4,2,'#4e321e')}return}
  if(k==='well'){for(let i=0;i<8;i++)stone(x+6*cos(i*pi/4),y+3*sin(i*pi/4),3);oval(x,y-1,5,2,'#1f6372');return}
- if(k==='net'){r(x-6,y,35,5,'#754e2d');for(let i=0;i<11;i++)r(x-6+i*3,y-2,2,6,'#d6a258');return}
+ if(k==='net'){r(x-6,y,35,5,'#754e2d');for(let i=0;i<11;i++)r(x-6+i*3,y-2,2,6,'#d6a258');
+  for(let a of [x-6,x+9,x+25]){r(a,y-6,3,11,'#653e27');r(a,y-6,3,2,'#ffc076')}
+  for(let j=0;j<4;j++){line(x-6+4*j,y-7,x+4*j,y-2,'#fff5b7');line(x-6+4*j,y-2,x+4*j,y-7,'#c3ddad')}return}
  if(k==='ditch'){r(x-28,y,118,3,'#378e92');return}
  hut(x,y,k==='hall'?1.26:1.04,1,k)
 }
-let back=document.createElement('canvas'),canvas,ctx,key='',camera={zoom:1,x:0,y:0},tr={x:0,y:0,s:1},points=[],track=0,hovered=null,panning=null;
+let back=document.createElement('canvas'),canvas,ctx,key='',camera={zoom:1,x:0,y:0},tr={x:0,y:0,s:1},points=[],panning=null;
 back.width=900;back.height=520;
-const sites={wood:[[537,260],[534,237],[252,175],[270,304]],hunt:[[103,228],[119,251],[90,207],[547,139]],fish:[[198,211],[217,180],[190,256],[162,279]],stone:[[519,198],[535,188],[221,324]],gather:[[300,185],[254,222],[413,186],[397,317],[490,160],[254,303]],herb:[[394,306],[513,276],[241,220]],farm:[[438,322],[473,323]],care:[[328,252],[426,268]],teach:[[340,237],[383,249]],learn:[[343,242],[381,242]],play:[[369,256],[344,197]]};
+const treeCache=new Map(),work=createWorkArt({context:()=>c,stampTree,season:()=>season,r,dot,line,oval,shadow,sprite,stone,logpile,flame,person,head});
+function stampTree(x,y,n,sway){
+ let id=season*100+n,cv=treeCache.get(id);
+ if(!cv){
+  let old=c,prev=seed;
+  cv=document.createElement('canvas');cv.width=72;cv.height=64;target(cv.getContext('2d'));seed=255+n;
+  (n%2?pine:oak)(35,59,42+n%3*4);
+  treeCache.set(id,cv);target(old);seed=prev
+ }
+ // Keep the roots planted as the crown sways after contact.
+ if(!sway){c.drawImage(cv,x-35,y-59);return}
+ for(let j=0;j<64;j+=4)c.drawImage(cv,0,j,72,4,x-35+round(sway*(1-j/60)),y-59+j,72,4)
+}
+const cabins=[[532,291],[375,343],[270,369],[569,325],[402,390],[334,392],[564,390]];
+function address(k,i=0){
+ if(k==='hut')return cabins[i%cabins.length];
+ if(k==='field')return [459+(i%2)*53,322+floor(i/2)*22];
+ return locations[k]
+}
+const woods=[[254,302,-1],[541,254,1],[255,180,1],[533,150,-1],[577,230,-1],[264,343,-1],[599,305,1],[593,161,1]];
+const banks=[208,265,146,291,179,124,310,345,373,401,425,450];
+const sites={hunt:[[74,267],[121,214],[517,127],[67,294]],stone:[[520,193],[553,300],[567,184],[320,125]],gather:[[300,185],[254,223],[413,186],[397,317],[495,159],[410,240],[324,174],[453,208],[309,272],[431,258]],herb:[[394,304],[512,275],[243,214],[415,173]],care:[[328,252],[426,268]],teach:[[340,237],[383,249]],learn:[[343,242],[381,242]],play:[[369,256],[344,197]]};
+const motion=createVillageMotion({sim:Sim,river,width,huts,woods,banks,sites,address});
+function closeups(){
+ const list=[];
+ const add=(k,name,x,y,follow)=>list.push({k,name,x,y,follow});
+ let t=Sim.home();
+ if(t.project){let [x,y]=address(t.project.k,t.b[t.project.k]);add('build',Sim.builds[t.project.k][0]+'工地',x,y-11)}
+ if(t.ids.length)add('fire','营火',365,221);
+ for(let k of ['wood','fish','stone','gather','farm','hunt','herb']){
+  let a=points.find(a=>a.job===k&&a.working&&a.n===0)||points.find(a=>a.job===k&&a.working)||points.find(a=>a.job===k);
+  if(a)add(k,Sim.jobs[k],a.x,a.y-9,a.p.id)
+ }
+ return list
+}
+function focus(k){
+ const list=closeups(),i=list.findIndex(v=>v.k===camera.scene),scene=k?list.find(v=>v.k===k):list[i+1];
+ if(!scene){zoom(0);return '营地全景'}
+ const W=canvas.clientWidth,H=canvas.clientHeight,small=W<550,midX=small?358:344,midY=small?215:204;
+ let z=small?3.2:2.8,s=tr.base*z;
+ camera={zoom:z,x:(midX-scene.x)*s,y:(midY-scene.y)*s+(small?H*.08:0),scene:scene.k,follow:scene.follow};
+ return scene.name
+}
+
+function follow(id){
+ camera={zoom:2.8,x:0,y:0,follow:id}
+}
+function activity(id){
+ const a=points.find(pt=>pt.p.id===id);
+ if(!a||a.p!==Sim.get(id))return '';
+ const role=a.job==='fire'?'添柴生火':Sim.jobs[a.job];
+ return a.label?(a.label.includes(role)?a.label:role+' · '+a.label):role
+}
 function project(x,y){return {x:x*tr.s+tr.x,y:y*tr.s+tr.y}}
-function draw(now,phase,selected){
+function draw(now,phase,selected,running=false){
  let W=canvas.clientWidth,H=canvas.clientHeight;if(!W||!H)return;
  let narrow=W<780,small=W<550,dpr=Math.min(2,devicePixelRatio);
  if(canvas.width!==round(W*dpr)||canvas.height!==round(H*dpr)){canvas.width=round(W*dpr);canvas.height=round(H*dpr)}
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.imageSmoothingEnabled=false;
  let t=Sim.home(),stamp=Sim.season()+Object.values(t.b).join(',');
  if(key!==stamp){target(back.getContext('2d'));ground(t);key=stamp}
+ let ps=Sim.folk(t),twilight=phase<0?0:Math.pow(Math.max(0,cos((phase-.03)*2*pi)),2),night=twilight>.55;
+ points=motion.frame(t,ps,night,now,running);
+ // Keep infants with the adult who tended them. Unaccompanied infants stay at their hut.
+ const nearby=new Map(points.map(point=>[point.p.id,point]));
+ for(const child of points){
+  if(Sim.age(child.p)>=1)continue;
+  const adult=nearby.get(child.p.caredBy||child.p.carriedBy||child.p.parents[0]);
+  if(!adult||!['care','rest'].includes(adult.p.job))continue;
+  child.x=adult.x+5;child.y=adult.y+1
+ }
+ let who=camera.follow&&points.find(a=>a.p.id===camera.follow&&a.p.tribe===0&&a.p.death==null);
+ if(camera.follow&&!who)zoom(0);
  let pane=!narrow&&document.body.classList.contains('panel')?Math.min(338,W*.295):0;
  let usable=W-pane,visH=small?H*.66:H;
  let s=Math.max(W/900,H/520,Math.min(usable/(small?343:523),visH/(small?294:384)))*camera.zoom;
+ if(who){
+  const look=who.working?(['hunt','fish'].includes(who.job)?15:6):0;
+  const tx=who.x+who.dir*look,ty=who.y-8;
+  const followRate=camera.time==null?1:1-Math.exp(-Math.max(0,now-camera.time)/145);
+  camera.fx=(camera.fx??tx)*(1-followRate)+tx*followRate;
+  camera.fy=(camera.fy??ty)*(1-followRate)+ty*followRate;
+  camera.time=now;
+  camera.x=((small?358:344)-camera.fx)*s;
+  camera.y=((small?215:204)-camera.fy)*s+(small?H*.08:0)
+ }
  let mx=Sim.clamp(usable*.5-(small?358:344)*s+camera.x,W-900*s,0);
  let my=Sim.clamp(visH*.52-(small?215:204)*s+camera.y,H-520*s,0);
- tr={s,x:mx,y:my};
+ tr={s,x:mx,y:my,base:s/camera.zoom};
+ const reset=document.getElementById('panorama');
+ if(reset){
+  reset.hidden=camera.zoom===1;
+  let caption=who?who.p.name+' · '+activity(who.p.id)+'　返回全景':'返回全景';
+  if(reset.textContent!==caption)reset.textContent=caption
+ }
+ const visible=(x,y,pad)=>x*s+mx>=-pad*s&&x*s+mx<=W+pad*s&&y*s+my>=-pad*s&&y*s+my<=H+pad*s;
  ctx.save();ctx.translate(round(mx),round(my));ctx.scale(s,s);ctx.drawImage(back,0,0);target(ctx);
- let f=floor(now/190),D=Sim.w.day;
+ let f=floor(now/190);
  seed=19233;
  for(let i=0;i<194;i++){
   let y=100+(ri(388)+floor(now/(110+ri(110))))%388;
   if(Math.abs(y-235)>8)r(river(y)+(rand()-.5)*width(y)*1.66,y,2+ri(8),1,'#bcfff1a6')
  }
- if(t.land.game>15){deer(111+sin(now/2209)*3,267,f%2);deer(85,214);}
+ // Schools move with the bends and disappear as the shallows are depleted.
+ for(let i=0;i<Math.ceil(t.land.fish/9);i++){
+  let y=131+i*18+6*sin(now/1260+i*3.7);
+  if(Math.abs(y-235)<10)continue;
+  let x=river(y)+.46*width(y)*sin(now/1890+i*4);
+  let d=cos(now/1890+i*4)>0?1:-1;
+  r(x-2,y,6,2,'#164c5a88');r(x-1,y,3,1,'#5fb6ac');
+  r(x-4*d,y+(f+i)%2,2,2,'#23566399');dot(x+2*d,y,'#a2debe')
+ }
+ if(t.land.game>15){
+  for(let [i,x,y] of [[0,111,267],[1,85,214],[2,551,127],[3,104,294]]){
+   if(i>1&&!points.some(a=>a.job==='hunt'&&a.n===i))continue;
+   let u=(now/3400+i*.26)%1,hop=Math.max(0,sin((u-.65)*pi*4))*(u>.65?1:0);
+   deer(x+round(sin(now/1970+i)*4),y-round(4*hop),hop>0?f%2:0)
+  }
+ }
  if(t.project){
-  let [x,y]=locations[t.project.k];shadow(x,y,18,3);logpile(x,y);r(x-12,y-17,3,16,'#764928');r(x+12,y-17,3,16,'#764928');r(x-14,y-14,32,3,'#643e26');
-  r(x-13,y-22,28,3,'#272b27');r(x-12,y-21,26*t.project.work/Sim.builds[t.project.k][4],1,'#f5bc4e')
+  let {k,work:amount}=t.project;
+  work.site(...address(k,t.b[k]),k,amount/Sim.builds[k][4],now)
  }
  for(let [x,y] of huts.slice(0,9).filter((a,i)=>i%3!==1))for(let i=0;i<5;i++){
   let d=(now/160+i*7+x)%35;ctx.globalAlpha=(1-d/35)*.5;
@@ -295,48 +404,21 @@ function draw(now,phase,selected){
  }
  ctx.globalAlpha=1;
  flag(385,213,f*.6);
- let hs=Object.keys(t.houses),ps=Sim.folk(t),twilight=phase<0?.0:Math.pow(Math.max(0,cos((phase-.03)*2*pi)),2),night=twilight>.55;
- points=[];
- for(let p of ps){
-  let home=huts[hs.indexOf(''+p.h)%10]||huts[0],base=[home[0]+(p.sex?9:-9),home[1]+6],job=p.job;
-  let opts=sites[job],place=job==='build'&&t.project?locations[t.project.k]:opts?opts[(p.id*7+D)%opts.length]:base;
-  if(night)place=base;
-  let a=p.id*43,ox=sin(now/2100+a)*5,oy=cos(now/1980+a)*2;
-  if(ps.length>32&&!night){ox+=sin(p.id*12.322)*11;oy+=cos(p.id*9.63)*6}
-  if(job==='farm'&&!night){let field=(p.id+D)%Math.max(1,Math.min(t.b.field,4));place=[441+field%2*53,313+floor(field/2)*22]}
-  let x=round(place[0]+(p.id*17%17.7-9)+ox),y=round(place[1]+(p.id*13%12.4-4)*.6+oy);
-  if(job==='fish'&&!night){
-   y+=ps.length>32?(p.id%6)*3-7:0;
-   x=river(y)+width(y)+5+round(2*sin(a))
-  }
-  if(x<=river(y)+width(y)+1&&x>=river(y)-width(y)-2&&Math.abs(y-235)>6)x=river(y)+(width(y)+5)*(x>river(y)?1:-1);
-  let pos=positions[p.id];
-  if(!pos)positions[p.id]=pos={x,y,stamp:D,night,route:[],time:now};
-  if(!pos.route.length){
-   if(pos.stamp!==D||pos.night!==night){
-    pos.stamp=D;pos.night=night;
-    let [cx,cy,bw]=bridges(),left=pos.x<river(pos.y);
-    if(left!==(x<river(y))){
-     let dir=left?1:-1;
-     pos.route.push([cx-dir*(bw+6),cy],[cx,cy-3],[cx+dir*(bw+6),cy])
-    }
-    pos.route.push([x,y]);
-    pos.pace=Math.max(.064,Math.hypot(pos.x-x,pos.y-y)/815)
-   }else{pos.x=x;pos.y=y}
-  }
-  if(pos.route.length){
-   let [X,Y]=pos.route[0],d=Math.hypot(pos.x-X,pos.y-Y);
-   let k=Math.min(1,Math.min(now-pos.time,80)*pos.pace/Math.max(d,.05));
-   pos.x+=(X-pos.x)*k;pos.y+=(Y-pos.y)*k;
-   if(k>=1||d<1)pos.route.shift();
-   if(Math.abs(pos.y-235)>7&&Math.abs(pos.x-river(pos.y))<width(pos.y)+2)pos.x=river(pos.y)+(width(pos.y)+3)*(X<river(Y)?-1:1)
-  }
-  pos.time=now;x=round(pos.x);y=round(pos.y);
-  points.push({x,y,p})
+ for(let a of points)if(a.working&&sites[a.job]?.[a.n]){
+  const [x,y]=sites[a.job][a.n];
+  if(a.job==='stone'&&Math.hypot(a.x+14*a.dir-x,a.y-y)>4)stone(a.x+16*a.dir,a.y,6);
+  if(['gather','herb'].includes(a.job)&&Math.hypot(a.x-x,a.y-y)>4)work.patch(a.x,a.y,a.dir,a.job)
  }
- for(let {x,y,p} of points.sort((a,b)=>a.y-b.y)){
-  let flip=cos(now/2100+p.id*43)<0;
-  shadow(x,y,5,1);person(x,y,p,f%2,flip,Sim.age(p)<13);
+ for(let [n,[x,y]] of woods.entries()){
+  if(!visible(x,y,64))continue;
+  let a=points.find(a=>a.job==='wood'&&a.n===n&&a.working);
+  work.tree(x,y,n,a?.beat??now,a?.p,a?.dir)
+ }
+ for(let a of points.sort((a,b)=>a.y-b.y)){
+  const {x,y,p}=a;
+  if(!visible(x,y,66))continue;
+  if(Sim.age(p)<1)wrappedBaby(x,y,p,a.dir<0);
+  else work.render(a,a.beat);
   if(p.sick){r(x-2,y-20,5,2,'#d53b21');r(x,y-22,1,6,'#d53b21')}
   if(p.id===selected||Sim.w.pinned.includes(p.id)){
    for(let i=0;i<4;i++)r(x-3+i,y-24+i,7-i*2,1,p.id===selected?'#fffbc8':'#ffd242')
@@ -349,9 +431,8 @@ function draw(now,phase,selected){
  if(twilight>0){ctx.globalAlpha=.53*twilight;r(0,0,900,520,'#0d1846');ctx.globalAlpha=1;
   for(let [x,y] of huts){ctx.globalAlpha=twilight;r(x+9,y-6,2,2,'#ffdb6b');ctx.globalAlpha=1}
  }
- let glow=ctx.createRadialGradient(365,221,2,365,221,23);glow.addColorStop(0,'#ffe261a8');glow.addColorStop(1,'#f9a22400');r(342,198,46,46,glow);
- flame(365,226,f,1.7);
- for(let i=0;i<6;i++){let y=(i*4+now/92)%24;dot(364+sin(i*2+y/7)*5,213-y,i%2?'#fff292':'#f39a25')}
+ let attendant=points.find(a=>a.job==='fire'&&a.working);
+ work.camp(now,twilight,t.wood>0&&ps.length>0,attendant?.beat);
  if([2,4,5].includes(Sim.w.weather)){
   let rain=Sim.w.weather===2;r(0,0,900,520,rain?'#1c375c39':'#e6fcfe21');
   for(let i=0;i<800;i++){let y=(ri(520)+now/(rain?5:37))%520,x=(ri(930)-y*(rain?.14:.08));if(rain)line(x,y,x-1,y+4,'#c9eeff88');else r(x+sin(y/8),y,2,2,'#fffdebe0')}
@@ -360,38 +441,48 @@ function draw(now,phase,selected){
  let pin=document.querySelector('#pin'),pos=project(365,194);
  pin.style.left=pos.x+'px';pin.style.top=pos.y+'px';pin.hidden=!Sim.w.event||pos.y<0;
 }
-let positions={};
 function hit(e){
  let bounds=canvas.getBoundingClientRect(),x=(e.clientX-bounds.x-tr.x)/tr.s,y=(e.clientY-bounds.y-tr.y)/tr.s;
  let best=11,p;
  for(let a of points){let d=Math.hypot(x-a.x,y-a.y+7);if(d<best){p=a.p;best=d}}
- if(p)return ['person',p.id,p.name+' · '+Sim.age(p)+'岁 · '+Sim.jobs[p.job]];
+ if(p)return ['person',p.id,p.name+' · '+Sim.families.ageText(p)+' · '+activity(p.id)];
  if(Math.hypot(x-365,y-219)<22)return ['fire',0,'篝火议事'];
  for(let i=0;i<10;i++){let [a,b]=huts[i];if(Math.abs(a-x)<18&&y<b+2&&y>b-34)return ['house',i,'查看居住家庭']}
- for(let [k,[a,b]] of Object.entries(locations))if((Sim.home().b[k]||Sim.home().project?.k===k)&&Math.abs(a-x)<22&&y<b+4&&y>b-30)return ['build',k,Sim.builds[k][0]];
+ let t=Sim.home();
+ for(let k of Object.keys(locations)){
+  let n=Math.min(t.b[k]+(t.project?.k===k?1:0),k==='hut'?cabins.length:k==='field'?8:1);
+  for(let j=0;j<n;j++){
+   let [a,b]=address(k,j);
+   if(Math.abs(a-x)<22&&y<b+5&&y>b-34)return ['build',k,Sim.builds[k][0]]
+  }
+ }
  if(y>87&&Math.abs(x-river(y))<width(y))return ['nature',0,'青溪 · 鱼群 '+round(Sim.home().land.fish)+'%'];
  if(y>90)return ['nature',0,'河谷资源'];
  return null
 }
 function init(el,fn){
  canvas=el;ctx=el.getContext('2d');let tip=document.querySelector('#tip');
- el.onpointerdown=e=>{panning=[e.clientX,e.clientY,camera.x,camera.y];el.setPointerCapture(e.pointerId);tip.hidden=true};
+ el.onpointerdown=e=>{panning=[e.clientX,e.clientY,camera.x,camera.y,hit(e)];el.setPointerCapture(e.pointerId);tip.hidden=true};
  el.onpointermove=e=>{
-  if(panning){camera.x=panning[2]+e.clientX-panning[0];camera.y=panning[3]+e.clientY-panning[1];return}
+  if(panning){if(Math.hypot(e.clientX-panning[0],e.clientY-panning[1])>5)camera.follow=0;camera.x=panning[2]+e.clientX-panning[0];camera.y=panning[3]+e.clientY-panning[1];return}
   let a=hit(e);el.style.cursor=a&&a[0]!=='nature'?'pointer':'grab';
   tip.hidden=!a||a[2]==='河谷资源';if(!tip.hidden){tip.textContent=a[2];tip.style.left=Math.min(innerWidth-186,e.clientX+10)+'px';tip.style.top=(e.clientY-42)+'px'}
  };
  el.onpointerleave=()=>tip.hidden=true;
- el.onpointerup=e=>{let click=panning&&Math.hypot(panning[0]-e.clientX,panning[1]-e.clientY)<6;panning=null;if(click){let a=hit(e);if(a)fn(...a)}};
+ // Keep the person the player touched, even if they have walked on by pointer-up.
+ el.onpointerup=e=>{
+  const press=panning;panning=null;
+  if(press&&press[4]&&Math.hypot(press[0]-e.clientX,press[1]-e.clientY)<6)fn(...press[4])
+ };
  el.onpointercancel=()=>panning=null;
  el.onwheel=e=>{e.preventDefault();zoom(e.deltaY<0?1.12:1/1.12,e.offsetX,e.offsetY)};
 }
 function zoom(k,x,y){
- if(!k){camera={zoom:1,x:0,y:0};positions={};return}
- let z=Sim.clamp(camera.zoom*k,1,2.8);
+ if(!k){camera={zoom:1,x:0,y:0};return}
+ let z=Sim.clamp(camera.zoom*k,1,3.2);
  let mid=project(canvas.clientWidth<550?358:344,canvas.clientWidth<550?215:204);
  if(x!=null){camera.x+=(mid.x-x)*(z/camera.zoom-1);camera.y+=(mid.y-y)*(z/camera.zoom-1)}
- camera.zoom=z;if(z===1)camera.x=camera.y=0;
+ camera.zoom=z;if(z===1)zoom(0);
 }
-return {draw,init,zoom,portrait,flame,r,oval,target,sprite,person,hut,pine,oak,logpile,stone,flag}
+return {draw,init,zoom,focus,follow,activity,portrait,flame,r,oval,target,sprite,person,hut,pine,oak,logpile,stone,flag}
 })();

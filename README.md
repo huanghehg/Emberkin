@@ -4,7 +4,7 @@
 
 Emberkin is an open-ended society simulation. Start with ten couples and watch a community take shape as people work, raise families, share food and make promises. The game runs offline in a browser. The interface is in Simplified Chinese.
 
-**[下载游戏](https://github.com/huanghehg/Emberkin/archive/refs/heads/main.zip)** · [34 秒实机短片](砾石家的口粮.mp4) · [两种选择的结果](砾石家的口粮.png) · [试玩记录](试玩记录.md)
+**[下载游戏](https://github.com/huanghehg/Emberkin/archive/refs/heads/main.zip)** · [22 秒跟着族人走](跟着族人走.mp4) · [26 秒村落日常](河谷日常.mp4) · [34 秒分粮故事](砾石家的口粮.mp4) · [两种选择的结果](砾石家的口粮.png) · [试玩记录](试玩记录.md)
 
 ![薪火纪的第一天，十对夫妻在青溪河畔升起篝火](开局.png)
 
@@ -13,6 +13,18 @@ Emberkin is an open-ended society simulation. Start with ten couples and watch a
 下载并解压，双击 **[薪火.html](薪火.html)** 即可游玩。也可以只下载这个文件。地图、人物、规则和两个开局都在里面。无需安装或注册账号。
 
 想先看看这个世界会怎样发展，可以点击「一年试演」。三种治理路线从同一天出发，试演结束后保留原来的进度。
+
+默认开局保留了下文提到的十户人家。想认识另一批人，选「菜单 → 选择开局 → 新的河谷」，系统会重新生成姓名、年龄、性格和手艺，再按各人所长安排第一份工作。「重玩这个开局」可以带着同一批人从头开始。开新局会替换自动进度，想留住旧河谷，可先在「保存与读取」里手动备份。
+
+## 从第一份猎物到下一代
+
+打开底栏「任务」，跟着「把火种交给下一代」走过分粮、守约、过冬、生计、学艺和成人六章。支线会随村里的处境出现。提前建好的粮仓、收过的秋粮也会记入进度。第一批孩子长大后，仍可继续治理和观察后代。
+
+**想亲眼看见粮仓建成**，可以在默认开局选「公私兼顾」，点「推进 18 天」，答应禾音修粮仓。回到「任务」，选「修建高脚粮仓」，核对 38 木材和 14 石料，再点「动工」。在「政令 → 劳动倡议」选择「营造」，回到任务点「观看施工 · 1×」。工地会随族人投入的工日搭起立柱、屋架和茅顶。也可以在支线里提前开工，到时候各家可能提出别的请求。
+
+**想近看村里的生活**，点一位族人，在档案里选「跟着看」。跟着阿沅，看她把木料扛回柴堆，再去找下一棵树。跟着岩松，看他沿河换钓位、收竿、提着鱼篓回村。拖动地图可以退出跟随，点「返回全景」恢复视野。也可以连续点时钟下方的「村落日常」切换工地、营火、河边和林间。
+
+每个人按自己的节奏干活、送货、换地方或回家。有人会抽空去取柴、给营火添柴，再交给下一人照看。暂停时这些动作仍会继续，日期和库存保持不变。资源按游戏日结算。加速时地图会让一段劳作演完，当天的分工和收支可在「族人 → 今日分工」和资源面板里查看。
 
 ## 第一堆火
 
@@ -25,6 +37,14 @@ Emberkin is an open-ended society simulation. Start with ten couples and watch a
 5. **过冬。** 留意取暖用的柴、床位和草药。造高脚粮仓防潮。采集积累留种经验，开田后春夏播种、入秋收割。夏天能抢收青穗充饥，会损失部分预期收成。邻部愿不愿意换柴，也得看他们自己的储备。
 
 「人情 → 篝火之约」能找到议事结果、约定和信用记录。践诺会鼓励族人响应以后发出的倡议。支持过提案的人对失约尤其敏感。
+
+## 一家人怎样养大孩子
+
+[看木棉、苍梧和小果的八天](小果的冬天.png)。在默认开局里打开两项自治，第一年冬季第 59 天，木棉生下小果。接下来几天，父亲和邻居轮流搭手。换一套分粮办法或换一个世界，相遇和出生的时间都可能不同。
+
+- **点「族人 → 家庭」** 查看谁有身孕、幼儿几个月大、今天谁在照看。点伴侣的名字看家里的近况。双方的年龄、健康、饱腹、精力和心情都会影响添丁的机会。挤住、近期缺粮、附近采猎资源减少，以及家里已有几个年幼的孩子，也会影响间隔。
+- **点「族人 → 需照顾」** 找到孕妇、产后休养的人、幼儿和病弱者。孕期后半段和哺育期需要额外口粮。分娩后先休养，之后仍有一段时间暂缓添丁。有人专门带孩子会用掉一个工日，兼顾劳动和照看则多耗体力。三岁前缺人照看会损失健康。你可以促成邻里结伴，或在劳动倡议中鼓励休养。
+- **点「史册」** 看出生、离世、迁入和迁出。跨部落结伴的两人会比较两处的公粮、住处和亲人，带着需要照顾的孩子去安家。过冬储备不够时，有家人需要照顾的住户可能提前投奔邻部。旧存档缺少过往的迁徙记录，迁入和迁出从首次用新版载入时开始累计。
 
 ## 没空操作时
 
@@ -48,16 +68,20 @@ Emberkin is an open-ended society simulation. Start with ten couples and watch a
 - Smith 等，2016，*Camp stability predicts patterns of hunter-gatherer cooperation*。DOI `10.1098/rsos.160131`。
 - Page 等，2019，*Testing adaptive hypotheses of alloparenting in Agta foragers*。DOI `10.1038/s41562-019-0679-2`。
 
-**模型边界**　十对夫妻、家庭结构、表决年龄、发展阶段与首年天气都是游戏设定。人物按规则和随机性行动，独立性有边界。健康、人口、资源和信任参数没有按历史数据校准。发展内容目前到早期农耕和河谷联盟，此后仍可继续繁衍，没有固定胜利条件。地图会合并显示相邻住户，人物移动和昼夜为示意，资源、健康和人口按日结算。史册保留最近 500 条纪事及 400 个年度快照，每人保留最近 14 条记忆，亲缘单独保存。
+**模型边界**　十对夫妻、家庭结构、表决年龄、发展阶段与首年天气都是游戏设定。人物按规则和随机性行动，独立性有边界。年龄分段、孕期、产后恢复和共同照料都做了简化。健康、人口、资源和信任参数没有按历史数据校准。发展内容目前到早期农耕和河谷联盟，此后仍可继续繁衍，没有固定胜利条件。地图会合并显示相邻住户，人物移动和昼夜为示意，资源、健康和人口按日结算。史册保留最近 500 条纪事及 400 个年度快照，每人保留最近 14 条记忆，亲缘单独保存。
 
 ## 本地维护
 
 只游玩时可以跳过。修改 `src` 后，在这个目录运行 `python3 build.py` 重新生成单文件游戏。
 
+- `node tests/tasks.cjs` 验证主线、支线、失约重试、两条生计路线和旧存档。
+- `node tests/motion.cjs` 检查新河谷的人物生成、搬运、换位、过桥、多人耕作与捕鱼，以及暂停时存档是否保持不变。
+- `node tests/daily-browser.cjs` 和 `WK=1 node tests/daily-browser.cjs` 核对动画近景、跟随族人、任务引导与粮仓施工。
+- `node tests/families.cjs` 核对伴侣状态、生育间隔、口粮、照看、家庭迁徙与旧存档。
 - `node tests/society.cjs` 核对承诺、家庭互助、物资转移、天气、自治和试演前后的存档。
 - `node tests/simulation.cjs` 验证分配、亲缘、婚姻、物资、存档续演和三个世界的长期演化。
 - `node tests/tune.cjs` 比较四个世界的三种建设策略。`node tests/autonomy.cjs` 观察四个自治聚落一百年，记录提案、兑现和公共工程。
 - `node tests/scenario.cjs` 用归档的初版重演 56 年，仅比对挑战存档。
-- 安装 Playwright、Chrome 和 WebKit 后运行 `node tests/offline.cjs`、`node tests/legacy-browser.cjs`、`node tests/browser.cjs`、`WK=1 node tests/browser.cjs` 复核离线操作、旧存档和不同屏幕下的交互。
+- 安装 Playwright、Chrome 和 WebKit 后运行 `node tests/offline.cjs`、`node tests/legacy-browser.cjs`、`node tests/browser.cjs`、`WK=1 node tests/browser.cjs` 复核离线操作、旧存档和不同屏幕下的交互。运行 `node tests/family-browser.cjs` 和 `WK=1 node tests/family-browser.cjs` 查看家庭与史册界面的测试结果。
 
 [查看本次试玩记录](试玩记录.md)
